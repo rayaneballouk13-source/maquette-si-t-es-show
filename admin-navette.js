@@ -143,7 +143,13 @@
   });
 
   $('[data-admin-export]').addEventListener('click', () => {
-    const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    // Une valeur commençant par = + - @ serait exécutée comme formule par Excel :
+    // on la préfixe d'une apostrophe pour qu'elle reste du texte.
+    const cell = (v) => {
+      let s = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return `"${s.replace(/"/g, '""')}"`;
+    };
     const header = ['Date', 'Numéro', 'Prénom', 'Nom', 'Places', 'Point de ramassage', 'Téléphone', 'E-mail'];
     const lines = data.reservations.map((r) => [dateFr(r.creeLe), numero(r.id), r.prenom, r.nom, r.places, r.arret, r.telephone, r.email].map(cell).join(';'));
     const csv = '﻿' + [header.map(cell).join(';'), ...lines].join('\r\n'); // BOM : accents corrects dans Excel

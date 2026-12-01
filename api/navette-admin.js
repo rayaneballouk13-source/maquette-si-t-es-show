@@ -7,8 +7,13 @@
    POST { action: 'effacer' }           → efface toutes les réservations */
 const crypto = require('crypto');
 const { rateLimited, env } = require('./_lib');
-const { isConfigured } = require('./_store');
+const { isConfigured, limits } = require('./_store');
 const navette = require('./_navette');
+
+const MIN_PASSWORD = 12;        // un mot de passe trop court se devine trop vite
+const MAX_ECHECS = 10;          // erreurs autorisées par adresse IP…
+const FENETRE = 15 * 60;        // …par quart d'heure
+const MAX_ECHECS_TOTAL = 50;    // et au total (attaque depuis beaucoup d'adresses)
 
 function passwordOk(given) {
   const expected = env('NAVETTE_ADMIN_PASSWORD');
@@ -22,8 +27,13 @@ module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Robots-Tag', 'noindex');
 
-  if (!env('NAVETTE_ADMIN_PASSWORD')) {
+  const expected = env('NAVETTE_ADMIN_PASSWORD');
+  if (!expected) {
     return res.status(503).json({ message: "L'espace association n'est pas encore activé (mot de passe non configuré dans Vercel)." });
+  }
+  if (expected.length < MIN_PASSWORD) {
+    console.error('[navette-admin] NAVETTE_ADMIN_PASSWORD trop court');
+    return res.status(503).json({ message: `L'espace association est désactivé : le mot de passe configuré dans Vercel doit contenir au moins ${MIN_PASSWORD} caractères.` });
   }
   if (!isConfigured()) {
     return res.status(503).json({ message: "La base de données des réservations n'est pas encore connectée." });
@@ -31,10 +41,24 @@ module.exports = async function handler(req, res) {
 
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'inconnue';
   const given = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  const TROP = { message: 'Trop de tentatives. Réessayez dans un quart d’heure.' };
+
+  // Anti-force brute : compteur d'échecs stocké en base (partagé entre toutes
+  // les instances), vérifié AVANT de tester le mot de passe.
+  try {
+    const [parIp, total] = await Promise.all([limits.peek('admin:' + ip, MAX_ECHECS), limits.peek('admin:total', MAX_ECHECS_TOTAL)]);
+    if (parIp.limited || total.limited) return res.status(429).json(TROP);
+  } catch (err) {
+    console.error('[navette-admin] limite', err.message);
+    if (rateLimited('admin:' + ip, MAX_ECHECS, FENETRE * 1000)) return res.status(429).json(TROP);
+  }
+
   if (!passwordOk(given)) {
-    // Freine les essais de mots de passe : 10 erreurs max par quart d'heure
-    if (rateLimited('admin:' + ip, 10, 15 * 60 * 1000)) {
-      return res.status(429).json({ message: 'Trop de tentatives. Réessayez dans un quart d’heure.' });
+    try {
+      await Promise.all([limits.hit('admin:' + ip, MAX_ECHECS, FENETRE), limits.hit('admin:total', MAX_ECHECS_TOTAL, FENETRE)]);
+    } catch (err) {
+      console.error('[navette-admin] limite', err.message);
+      rateLimited('admin:' + ip, MAX_ECHECS, FENETRE * 1000);
     }
     return res.status(401).json({ message: 'Mot de passe incorrect.' });
   }

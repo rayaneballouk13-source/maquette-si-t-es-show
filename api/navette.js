@@ -1,7 +1,7 @@
 /* GET  /api/navette → places disponibles
    POST /api/navette → réserver des places dans la Navette du rire */
 const { validate, rateLimited, renderEmail, sendEmail, env } = require('./_lib');
-const { isConfigured } = require('./_store');
+const { isConfigured, limits } = require('./_store');
 const navette = require('./_navette');
 
 const schema = {
@@ -67,6 +67,13 @@ module.exports = async function handler(req, res) {
   }
 
   if (!isConfigured()) return res.status(503).json({ message: NOT_READY });
+
+  // Même limite, mais stockée en base : valable pour toutes les instances serveur
+  try {
+    if ((await limits.hit('navette:' + ip, 8, 600)).limited) {
+      return res.status(429).json({ message: 'Trop de réservations envoyées en peu de temps. Réessayez dans quelques minutes.' });
+    }
+  } catch (err) { console.error('[navette] limite', err.message); }
 
   const data = {
     prenom: clean.prenom, nom: clean.nom, email: clean.email, telephone: clean.telephone,

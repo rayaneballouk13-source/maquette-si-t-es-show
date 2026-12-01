@@ -42,7 +42,7 @@ Les réservations sont enregistrées dans une base **Upstash Redis** ; le compte
 
 Activation (une seule fois) :
 1. Vercel → projet → **Storage** → **Create Database** → **Upstash for Redis** (région Europe, offre gratuite) → **Connect** au projet. Les variables `KV_REST_API_URL` et `KV_REST_API_TOKEN` sont ajoutées automatiquement.
-2. Vercel → **Settings → Environment Variables** : ajouter `NAVETTE_ADMIN_PASSWORD` (mot de passe de l'espace association).
+2. Vercel → **Settings → Environment Variables** : ajouter `NAVETTE_ADMIN_PASSWORD` (mot de passe de l'espace association, **au moins 12 caractères**, sinon l'espace reste désactivé ; à ne communiquer qu'aux personnes de l'association, jamais par Facebook).
 3. Redéployer.
 
 Espace association : `/admin-navette.html` (liste, places par point de ramassage, export CSV, annulation, **changement de capacité**, effacement après l'événement).
@@ -59,6 +59,6 @@ Tester en local avec la vraie base : `vercel env pull .env.local`, puis relancer
 
 ## À compléter
 
-- Mentions légales : adresse du siège, numéro RNA ou SIRET, responsable de la publication.
+- Mentions légales : adresse e-mail professionnelle (après l'achat du domaine), directeur de la publication ; mettre à jour l'hébergeur en cas de migration.
 - Photo du Hero en haute définition (l'actuelle fait 409 px de large).
 - Si un nom de domaine est acheté : remplacer `maquette-si-t-es-show.vercel.app` dans les balises `canonical`/`og:`, `sitemap.xml` et `robots.txt`.

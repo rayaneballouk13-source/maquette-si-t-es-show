@@ -31,8 +31,27 @@ if (fs.existsSync(envFile)) {
 
 /* ---------- Rechargement automatique ---------- */
 const clients = new Set();
-const RELOAD_SNIPPET = `<script>(()=>{const s=new EventSource('/__reload');s.onmessage=()=>location.reload();})();</script>`;
+// Script externe (et non en ligne) pour respecter la Content-Security-Policy
+const RELOAD_JS = `(()=>{const s=new EventSource('/__reload');s.onmessage=()=>location.reload();})();`;
+const RELOAD_SNIPPET = '<script src="/__reload.js"></script>';
 const IGNORED = /(^|[\\/])(\.git|\.vercel|node_modules|\.claude|\.agents|\.playwright-mcp|images)([\\/]|$)/;
+// Jamais servis : fichiers cachés (.env.local…), outils locaux, code serveur, documentation interne
+const PRIVATE = /(^|[\\/])(\.[^\\/]*|outils|api|README\.md|skills-lock\.json|lancer-site-local\.bat)([\\/]|$)/i;
+
+// Mêmes en-têtes HTTP que sur Vercel (vercel.json), pour tester la sécurité en local
+function vercelHeaders(pathname) {
+  const out = {};
+  try {
+    const { headers = [] } = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
+    for (const rule of headers) {
+      const re = new RegExp('^' + rule.source.replace(/\(\.\*\)/g, '(.*)') + '$');
+      if (re.test(pathname)) for (const h of rule.headers) out[h.key] = h.value;
+    }
+  } catch { /* vercel.json illisible : pas d'en-têtes */ }
+  delete out['Strict-Transport-Security']; // pas de HTTPS en local
+  if (out['Content-Security-Policy']) out['Content-Security-Policy'] = out['Content-Security-Policy'].replace(/;\s*upgrade-insecure-requests/, '');
+  return out;
+}
 let timer = null;
 fs.watch(ROOT, { recursive: true }, (_event, file) => {
   if (!file || IGNORED.test(file)) return;
@@ -46,6 +65,10 @@ fs.watch(ROOT, { recursive: true }, (_event, file) => {
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
 
+  if (url.pathname === '/__reload.js') {
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(RELOAD_JS);
+  }
   if (url.pathname === '/__reload') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
     res.write(': ok\n\n');
@@ -63,6 +86,7 @@ http.createServer((req, res) => {
     req.on('data', (c) => (raw += c));
     req.on('end', async () => {
       try { req.body = raw ? JSON.parse(raw) : undefined; } catch { req.body = raw; }
+      for (const [k, v] of Object.entries(vercelHeaders(url.pathname))) res.setHeader(k, v);
       res.status = (c) => { res.statusCode = c; return res; };
       res.json = (o) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(o)); };
       try {
@@ -79,22 +103,25 @@ http.createServer((req, res) => {
   }
 
   /* ---------- Fichiers statiques ---------- */
-  let p = decodeURIComponent(url.pathname);
+  let p;
+  try { p = decodeURIComponent(url.pathname); } catch { res.writeHead(400); return res.end(); }
   if (p.endsWith('/')) p += 'index.html';
   let file = path.join(ROOT, p);
   if (!path.extname(file) && fs.existsSync(file + '.html')) file += '.html';
-  if (!file.startsWith(ROOT) || IGNORED.test(path.relative(ROOT, file)) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+  const rel = path.relative(ROOT, file);
+  if (rel.startsWith('..') || path.isAbsolute(rel) || IGNORED.test(rel) || PRIVATE.test(rel) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('Page introuvable');
   }
   const type = TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
-  res.writeHead(200, { 'Cache-Control': 'no-store', 'Content-Type': type });
+  res.writeHead(200, { ...vercelHeaders(url.pathname), 'Cache-Control': 'no-store', 'Content-Type': type });
   if (type.startsWith('text/html')) {
     const html = fs.readFileSync(file, 'utf8');
     return res.end(html.includes('</body>') ? html.replace('</body>', RELOAD_SNIPPET + '</body>') : html + RELOAD_SNIPPET);
   }
   fs.createReadStream(file).pipe(res);
-}).listen(PORT, () => {
+}).listen(PORT, '127.0.0.1', () => {
+  // 127.0.0.1 : accessible uniquement depuis cet ordinateur, pas depuis le réseau Wi-Fi
   console.log('\n  Site SI T\'ES SHOW en local : http://localhost:' + PORT);
   console.log('  Les pages se rechargent toutes seules à chaque modification.');
   console.log('  Pour arrêter : fermez cette fenêtre (ou Ctrl+C).\n');

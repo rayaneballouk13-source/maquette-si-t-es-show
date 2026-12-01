@@ -47,4 +47,18 @@ async function pipeline(commands) {
   });
 }
 
-module.exports = { redis, pipeline, isConfigured };
+/* Compteur d'essais partagé par toutes les instances serveur (contrairement
+   à un compteur en mémoire, il survit aux redémarrages des fonctions).
+   hit('cle', 10, 900) → { count, limited } ; peek → lecture seule. */
+async function hit(key, max, windowSec) {
+  // SET … NX EX crée le compteur avec sa durée de vie s'il n'existe pas ; INCR conserve cette durée
+  const [, count] = await pipeline([['SET', 'limite:' + key, 0, 'NX', 'EX', windowSec], ['INCR', 'limite:' + key]]);
+  return { count: Number(count), limited: Number(count) > max };
+}
+async function peek(key, max) {
+  const count = Number(await redis('GET', 'limite:' + key)) || 0;
+  return { count, limited: count >= max };
+}
+const clear = (key) => redis('DEL', 'limite:' + key);
+
+module.exports = { redis, pipeline, isConfigured, limits: { hit, peek, clear } };

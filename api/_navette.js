@@ -66,7 +66,10 @@ async function reserve(id, data) {
   const fresh = await redis('SET', K.envoi(id), '1', 'NX', 'EX', '86400');
   if (fresh !== 'OK') {
     const existing = await redis('HGET', K.reservations, id);
-    return { ok: Boolean(existing), code: 'deja', status: await getStatus(), reservation: existing ? JSON.parse(existing) : null };
+    const r = existing ? JSON.parse(existing) : null;
+    // Succès seulement s'il s'agit bien du même envoi (même e-mail), jamais pour l'identifiant d'un autre
+    const same = Boolean(r) && normEmail(r.email) === normEmail(data.email);
+    return { ok: same, code: 'deja', status: await getStatus(), reservation: same ? r : null };
   }
 
   // 2. Une place par personne : l'e-mail et le téléphone sont réservés de façon atomique (NX)
