@@ -61,4 +61,4 @@ Tester en local avec la vraie base : `vercel env pull .env.local`, puis relancer
 
 - Mentions légales : adresse e-mail professionnelle (après l'achat du domaine), directeur de la publication ; mettre à jour l'hébergeur en cas de migration.
 - Photo du Hero en haute définition (l'actuelle fait 409 px de large).
-- Si un nom de domaine est acheté : remplacer `maquette-si-t-es-show.vercel.app` dans les balises `canonical`/`og:`, `sitemap.xml` et `robots.txt`.
+- Si un nom de domaine est acheté : remplacer `si-t-es-show.vercel.app` dans les balises `canonical`/`og:`, `sitemap.xml` et `robots.txt`.
