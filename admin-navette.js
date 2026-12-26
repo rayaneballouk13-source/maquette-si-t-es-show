@@ -46,7 +46,7 @@
 
     const parArret = {};
     reservations.forEach((r) => { parArret[r.arret] = (parArret[r.arret] || 0) + Number(r.places); });
-    $('[data-admin-stops]').innerHTML = ['Saint-Waast', 'Dutemple', 'Faubourg de Lille']
+    $('[data-admin-stops]').innerHTML = ['Saint-Waast', 'Dutemple', 'Faubourg de Lille', 'Anzin']
       .map((a) => `<li><span>${esc(a)}</span><strong>${parArret[a] || 0} place${(parArret[a] || 0) > 1 ? 's' : ''}</strong></li>`).join('');
 
     rows.innerHTML = reservations.slice().reverse().map((r) => `

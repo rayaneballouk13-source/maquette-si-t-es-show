@@ -3,7 +3,7 @@ const { createHandler } = require('./_lib');
 const EXPERIENCES = ['Jamais encore sur scène', 'Quelques passages sur scène', 'Je joue régulièrement'];
 
 const schema = {
-  title: "Candidature — Tremplin d'humour Les Oscaars du rire",
+  title: "Candidature — Tremplin d'humour Les Oscars du rire",
   subject: (d) => `[Tremplin] Candidature de ${d.nom_scene || `${d.prenom} ${d.nom}`}`,
   success: "Merci, votre candidature au Tremplin d'humour est bien envoyée. L'association l'étudiera et vous répondra par e-mail.",
   fields: [

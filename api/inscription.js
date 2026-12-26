@@ -1,6 +1,6 @@
 const { createHandler } = require('./_lib');
 
-const ATELIERS = ['Saint-Waast', 'Dutemple', 'Faubourg de Lille', 'Bruay-sur-Escaut', 'Je ne sais pas encore'];
+const ATELIERS = ['Saint-Waast', 'Dutemple', 'Faubourg de Lille', 'Anzin', 'Je ne sais pas encore'];
 const AGES = ['Moins de 18 ans', '18 à 25 ans', '26 à 59 ans', '60 ans et plus'];
 
 const schema = {

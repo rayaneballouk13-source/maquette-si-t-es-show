@@ -19,7 +19,7 @@ const { redis, pipeline } = require('./_store');
 const CAPACITE_PAR_DEFAUT = 55;
 const MAX_PAR_RESERVATION = 1;
 const CAPACITE_MAX = 500;
-const ARRETS = ['Saint-Waast', 'Dutemple', 'Faubourg de Lille'];
+const ARRETS = ['Saint-Waast', 'Dutemple', 'Faubourg de Lille', 'Anzin'];
 
 const K = {
   capacite: 'navette:capacite',
